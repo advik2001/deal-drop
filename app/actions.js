@@ -48,6 +48,9 @@ export async function addProduct(formData) {
 			.eq('url', url)
 			.single()
 
+		// ❌🐞 bug fix
+		console.log('existingProduct:', existingProduct)
+
 		const isUpdate = !!existingProduct
 
 		// Upsert product (insert or update based on user_id + url)
@@ -77,12 +80,25 @@ export async function addProduct(formData) {
 		const shouldAddHistory =
 			!isUpdate || existingProduct.current_price !== newPrice
 
+		// ❌🐞 bug fix
+		console.log('isUpdate:', isUpdate)
+		console.log('existing price:', [existingProduct]?.current_price)
+		console.log('new price:', newPrice)
+		console.log('shouldAddHistory:', shouldAddHistory)
+
 		if (shouldAddHistory) {
-			await supabase.from('price_history').insert({
-				product_id: product.id,
-				price: newPrice,
-				currency: currency,
-			})
+			const { error: historyError } = await supabase
+				.from('price_history')
+				.insert({
+					product_id: product.id,
+					price: newPrice,
+					currency: currency,
+					checked_at: new Date().toISOString(),
+				})
+
+			if (historyError) {
+				console.error('History Insert Error:', historyError)
+			}
 		}
 
 		revalidatePath('/')
@@ -101,51 +117,51 @@ export async function addProduct(formData) {
 }
 
 export async function deleteProduct(productId) {
-  try {
-    const supabase = await createClient();
-    const { error } = await supabase
-      .from("products")
-      .delete()
-      .eq("id", productId);
+	try {
+		const supabase = await createClient()
+		const { error } = await supabase
+			.from('products')
+			.delete()
+			.eq('id', productId)
 
-    if (error) throw error;
+		if (error) throw error
 
-    revalidatePath("/");
-    return { success: true };
-  } catch (error) {
-    return { error: error.message };
-  }
+		revalidatePath('/')
+		return { success: true }
+	} catch (error) {
+		return { error: error.message }
+	}
 }
 
 export async function getProducts() {
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .order("created_at", { ascending: false });
+	try {
+		const supabase = await createClient()
+		const { data, error } = await supabase
+			.from('products')
+			.select('*')
+			.order('created_at', { ascending: false })
 
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Get products error:", error);
-    return [];
-  }
+		if (error) throw error
+		return data || []
+	} catch (error) {
+		console.error('Get products error:', error)
+		return []
+	}
 }
 
 export async function getPriceHistory(productId) {
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from("price_history")
-      .select("*")
-      .eq("product_id", productId)
-      .order("checked_at", { ascending: true });
+	try {
+		const supabase = await createClient()
+		const { data, error } = await supabase
+			.from('price_history')
+			.select('*')
+			.eq('product_id', productId)
+			.order('checked_at', { ascending: true })
 
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Get price history error:", error);
-    return [];
-  }
+		if (error) throw error
+		return data || []
+	} catch (error) {
+		console.error('Get price history error:', error)
+		return []
+	}
 }
